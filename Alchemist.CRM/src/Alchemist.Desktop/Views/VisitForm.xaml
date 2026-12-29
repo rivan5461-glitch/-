@@ -1,0 +1,40 @@
+<UserControl x:Class="Alchemist.Desktop.Views.VisitForm"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Style="{StaticResource {x:Type UserControl}}"
+             xmlns:common="clr-namespace:Alchemist.Desktop.Views">
+    <Grid>
+        <StackPanel Visibility="{Binding IsPicker, Converter={StaticResource VisibleIf}}">
+            <common:SearchField DataContext="{Binding List}"/>
+            <Grid Height="268" Margin="0,10,0,0">
+                <ListBox ItemsSource="{Binding List.Items}" SelectedItem="{Binding Selected}" IsEnabled="{Binding List.CanSelect}"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <TextBlock Text="{Binding FullName}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+                                <TextBlock Style="{StaticResource MutedText}" FontSize="13" Text="{Binding Phone}" Margin="0,1,0,0"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock Text="Клиентов не найдено" HorizontalAlignment="Center" Style="{StaticResource MutedText}"
+                           Visibility="{Binding List.IsEmpty, Converter={StaticResource VisibleIf}}"/>
+                <TextBlock Text="{Binding List.Error}" VerticalAlignment="Center" Style="{StaticResource ErrorText}"/>
+            </Grid>
+            <common:Pager DataContext="{Binding List}" HorizontalAlignment="Center"/>
+        </StackPanel>
+        <StackPanel>
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsPicker}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <TextBlock Text="{Binding Selected.FullName}" TextWrapping="Wrap" FontSize="18" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding Selected.Phone}" Margin="0,6,0,0" Style="{StaticResource MutedText}"/>
+            <TextBlock Text="{Binding Selected.LastVisit, StringFormat='Последний визит  ·  {0}'}" Margin="0,20,0,0" Style="{StaticResource MutedText}"/>
+        </StackPanel>
+    </Grid>
+</UserControl>
