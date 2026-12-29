@@ -216,6 +216,7 @@ publish/
 # Note: Comment the next line if you want to checkin your web deploy settings,
 # but database connection strings (with potential passwords) will be unencrypted
 *.pubxml
+!Alchemist.CRM/src/Alchemist.Desktop/Properties/PublishProfiles/Windows.pubxml
 *.publishproj
 
 # Microsoft Azure Web App publish settings. Comment the next line if you want to
@@ -424,3 +425,16 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# Локальная база, журналы транзакций и копии с данными клиентов
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+!Alchemist.CRM/src/Alchemist.Sqlite/
+*.db.bak
+*.db.*
+.alchemist-update-*/
+.alchemist.lock
+Alchemist.CRM-*.zip

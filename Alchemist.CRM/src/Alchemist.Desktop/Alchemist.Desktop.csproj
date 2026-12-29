@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>Alchemist.CRM</AssemblyName>
+    <ApplicationIcon>Themes/Alchemist.ico</ApplicationIcon>
+    <Product>Алхимик</Product>
+    <Title>Алхимик — Программа лояльности</Title>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Alchemist.Application/Alchemist.Application.csproj" />
+    <ProjectReference Include="../Alchemist.Sqlite/Alchemist.Sqlite.csproj" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+</Project>

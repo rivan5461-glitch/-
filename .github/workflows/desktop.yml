@@ -1,0 +1,115 @@
+name: Desktop
+
+on:
+  pull_request:
+    branches: [develop, main]
+    types: [opened, reopened, synchronize, edited, closed]
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
+jobs:
+  build:
+    name: Build
+    if: >-
+      github.event.action != 'closed' ||
+      (github.event.pull_request.merged &&
+       github.base_ref == 'main' &&
+       github.event.pull_request.head.ref == 'develop' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.metadata.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.merged && github.event.pull_request.merge_commit_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Check release version and pull request notes
+        id: metadata
+        if: >-
+          github.base_ref == 'main' &&
+          github.event.pull_request.head.ref == 'develop' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        shell: pwsh
+        run: |
+          $version = (Get-Content -Raw Alchemist.CRM/VERSION).Trim()
+          $pattern = '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+          if ($version -notmatch $pattern) { throw 'VERSION must be X.Y.Z' }
+          $tags = git tag --list
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot read release tags' }
+          foreach ($tag in $tags) {
+            if ($tag -match $pattern -and [version]$version -le [version]$tag) {
+              throw "Increase Alchemist.CRM/VERSION. Tag $tag is already published."
+            }
+          }
+          $notes = & ./.github/scripts/Get-ReleaseNotes.ps1
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Build solution
+        run: dotnet build Alchemist.CRM/Alchemist.CRM.slnx -c Release
+
+  release:
+    name: Release Windows x64
+    needs: build
+    if: >-
+      github.event.action == 'closed' &&
+      github.event.pull_request.merged &&
+      github.base_ref == 'main' &&
+      github.event.pull_request.head.ref == 'develop' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    concurrency:
+      group: desktop-release-${{ needs.build.outputs.version }}
+      cancel-in-progress: false
+    env:
+      RELEASE_VERSION: ${{ needs.build.outputs.version }}
+      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.MERGE_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish and package
+        run: dotnet publish Alchemist.CRM/src/Alchemist.Desktop -c Release -r win-x64 --self-contained true -p:PublishProfile=Windows
+      - name: Check ZIP and prepare Markdown
+        shell: pwsh
+        run: |
+          $name = "Alchemist.CRM-$env:RELEASE_VERSION-win-x64"
+          $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path "artifacts/$name.zip").Path)
+          try {
+            $paths = $archive.Entries.FullName -replace '\\', '/'
+            foreach ($file in 'Alchemist.CRM.exe', 'Alchemist.CRM.dll', 'e_sqlite3.dll', 'coreclr.dll') {
+              if ("$name/$file" -notin $paths) { throw "Missing $file" }
+            }
+            foreach ($path in $paths) {
+              if (!$path.StartsWith("$name/") -or $path -match '\.(db|sqlite3?)($|[-.](wal|shm|journal|bak)$)') {
+                throw "Unexpected ZIP entry: $path"
+              }
+            }
+          } finally {
+            $archive.Dispose()
+          }
+          $notes = & ./.github/scripts/Get-ReleaseNotes.ps1
+          Set-Content -LiteralPath "$env:RUNNER_TEMP/notes.md" -Value $notes -Encoding utf8NoBOM
+      - name: Create GitHub Release with ZIP
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $asset = "artifacts/Alchemist.CRM-$env:RELEASE_VERSION-win-x64.zip"
+          gh release create $env:RELEASE_VERSION $asset --repo $env:GITHUB_REPOSITORY --target $env:MERGE_SHA --title $env:RELEASE_VERSION --notes-file "$env:RUNNER_TEMP/notes.md"

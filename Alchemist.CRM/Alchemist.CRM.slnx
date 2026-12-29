@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Alchemist.Domain/Alchemist.Domain.csproj" />
+    <Project Path="src/Alchemist.Application/Alchemist.Application.csproj" />
+    <Project Path="src/Alchemist.Sqlite/Alchemist.Sqlite.csproj" />
+    <Project Path="src/Alchemist.Desktop/Alchemist.Desktop.csproj" />
+  </Folder>
+</Solution>

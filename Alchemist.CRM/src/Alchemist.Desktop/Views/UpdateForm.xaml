@@ -1,0 +1,19 @@
+<UserControl x:Class="Alchemist.Desktop.Views.UpdateForm"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Style="{StaticResource {x:Type UserControl}}">
+    <StackPanel>
+        <TextBlock Text="{Binding Versions}" FontSize="23" FontWeight="SemiBold" Foreground="{StaticResource Accent}"/>
+        <TextBlock Text="{Binding Size}" Style="{StaticResource MutedText}" Margin="0,8,0,14"/>
+        <TextBlock TextWrapping="Wrap" LineHeight="21"
+                   Text="Приложение перезапустится. Клиенты и визиты сохранятся. Перед установкой будет создана резервная копия базы."/>
+        <StackPanel Margin="0,18,0,0" Visibility="{Binding Saving, Converter={StaticResource VisibleIf}}">
+            <Grid Height="6">
+                <Border CornerRadius="3" Background="{StaticResource Raised}"/>
+                <ProgressBar Maximum="100" Value="{Binding Percent, Mode=OneWay}" Foreground="{StaticResource Accent}"
+                             Background="Transparent" BorderThickness="0"/>
+            </Grid>
+            <TextBlock Margin="0,8,0,0" HorizontalAlignment="Right" Text="{Binding Percent, StringFormat='{}{0}%'}"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>
