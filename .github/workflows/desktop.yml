@@ -34,7 +34,7 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
-      - name: Check release version and pull request notes
+      - name: Check release version
         id: metadata
         if: >-
           github.base_ref == 'main' &&
@@ -52,7 +52,6 @@ jobs:
               throw "Increase Alchemist.CRM/VERSION. Tag $tag is already published."
             }
           }
-          $notes = & ./.github/scripts/Get-ReleaseNotes.ps1
           "version=$version" >> $env:GITHUB_OUTPUT
       - name: Build solution
         run: dotnet build Alchemist.CRM/Alchemist.CRM.slnx -c Release
