@@ -63,8 +63,8 @@ internal sealed class GitHubUpdateService : IUpdateService
     /// <summary>Проверяет SHA-256 при загрузке, затем запускает установку из отдельной папки.</summary>
     public async Task PrepareAsync(ReleaseInfo release, IProgress<int> progress, CancellationToken token)
     {
-        if (!File.Exists(Path.Combine(AppContext.BaseDirectory, "coreclr.dll")) ||
-            Path.GetFileName(Environment.ProcessPath) != UpdateInstaller.Executable)
+        if (Path.GetFileName(Environment.ProcessPath) != UpdateInstaller.Executable ||
+            File.Exists(Path.Combine(AppContext.BaseDirectory, "Alchemist.CRM.runtimeconfig.json")))
             throw new InvalidOperationException("Для автообновления запустите приложение из распакованного релиза.");
 
         var stage = UpdateInstaller.CreateStage();

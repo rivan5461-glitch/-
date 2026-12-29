@@ -92,6 +92,7 @@ jobs:
           $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path "artifacts/$name.zip").Path)
           try {
             $paths = $archive.Entries.FullName -replace '\\', '/'
+            if ($paths.Count -ne 4) { throw 'Expected only the executable and three compatibility DLLs' }
             foreach ($file in 'Alchemist.CRM.exe', 'Alchemist.CRM.dll', 'e_sqlite3.dll', 'coreclr.dll') {
               if ("$name/$file" -notin $paths) { throw "Missing $file" }
             }

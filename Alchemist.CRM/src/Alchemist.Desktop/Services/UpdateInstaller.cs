@@ -26,42 +26,16 @@ internal static class UpdateInstaller
     internal static void Unpack(string zip, string package, Version expected, CancellationToken token)
     {
         using var archive = ZipFile.OpenRead(zip);
-        string prefix = Path.GetFileName(package) + "/";
-        long bytes = 0;
-        foreach (var entry in archive.Entries)
-        {
-            token.ThrowIfCancellationRequested();
-            string name = entry.FullName.Replace('\\', '/');
-            bytes = checked(bytes + entry.Length);
-            if (!name.StartsWith(prefix, StringComparison.Ordinal) ||
-                !IsPayload(name[prefix.Length..]) || bytes > 600L * 1024 * 1024)
-                throw new InvalidDataException("Недопустимое содержимое архива обновления.");
+        // Весь пакет уже встроен в EXE. Отдельные DLL нужны только старым установщикам.
+        var entry = archive.GetEntry($"{Path.GetFileName(package)}/{Executable}");
+        if (entry == null || entry.Length > 600L * 1024 * 1024)
+            throw new InvalidDataException("Недопустимое содержимое архива обновления.");
 
-            var target = Path.Combine(package, name[prefix.Length..]);
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            entry.ExtractToFile(target, overwrite: false);
-        }
-
-        foreach (var required in new[] { Executable, "Alchemist.CRM.dll", "coreclr.dll", "e_sqlite3.dll" })
-            if (!File.Exists(Path.Combine(package, required)))
-                throw new InvalidDataException("Архив обновления неполный.");
-
+        token.ThrowIfCancellationRequested();
+        Directory.CreateDirectory(package);
+        entry.ExtractToFile(Path.Combine(package, Executable));
         if (ReadVersion(package) != expected)
             throw new InvalidDataException("Версия приложения в архиве не совпадает с релизом.");
-    }
-
-    private static bool IsPayload(string relative)
-    {
-        var parts = relative.Split('/');
-        if (parts.Length > 2 || (parts.Length == 2 && parts[0] != "ru"))
-            return false;
-
-        var name = parts[^1];
-        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-            return false;
-
-        return name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ||
-               name is Executable or "createdump.exe" or "Alchemist.CRM.deps.json" or "Alchemist.CRM.runtimeconfig.json";
     }
 
     // Установщик запущен из <приложение>/.alchemist-update-<id>/<пакет>/.
@@ -77,7 +51,7 @@ internal static class UpdateInstaller
         WaitForExit(parentId);
         var target = stage.Parent.FullName;
         var rollback = Path.Combine(stage.FullName, "rollback");
-        var applied = new Stack<(string Destination, string? Backup)>();
+        var applied = new Stack<(string Destination, string Backup)>();
         try
         {
             using (OpenLease(target, exclusive: true))
@@ -99,44 +73,30 @@ internal static class UpdateInstaller
         {
             while (applied.TryPop(out var file))
             {
-                if (file.Backup == null)
-                    File.Delete(file.Destination);
-                else
-                    File.Move(file.Backup, file.Destination, overwrite: true);
+                File.Move(file.Backup, file.Destination, overwrite: true);
             }
             throw;
         }
     }
 
-    private static void ReplaceFiles(string target, string rollback, Stack<(string, string?)> applied)
+    private static void ReplaceFiles(string target, string rollback, Stack<(string, string)> applied)
     {
-        var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
-        foreach (var source in Directory.EnumerateFiles(Root, "*", options))
+        Directory.CreateDirectory(rollback);
+        foreach (var relative in LegacyFiles.In(target))
         {
-            var relative = Path.GetRelativePath(Root, source);
-            if (!IsPayload(relative.Replace('\\', '/')))
-                throw new InvalidDataException("В пакете обнаружен посторонний файл.");
-
-            var destination = Path.Combine(target, relative);
-            var folder = Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            if (folder.Attributes.HasFlag(FileAttributes.ReparsePoint))
-                throw new IOException("Невозможно обновить файлы через ссылку.");
-
-            var backup = Path.Combine(rollback, relative);
-            Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
-            var temporary = backup + ".new";
-            File.Copy(source, temporary);
-            if (File.Exists(destination))
-            {
-                File.Replace(temporary, destination, backup);
-                applied.Push((destination, backup));
-            }
-            else
-            {
-                File.Move(temporary, destination);
-                applied.Push((destination, null));
-            }
+            var old = Path.Combine(target, relative);
+            var saved = Path.Combine(rollback, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(saved)!);
+            File.Move(old, saved);
+            applied.Push((old, saved));
         }
+
+        var destination = Path.Combine(target, Executable);
+        var backup = Path.Combine(rollback, Executable);
+        var temporary = backup + ".new";
+        File.Copy(Path.Combine(Root, Executable), temporary);
+        File.Replace(temporary, destination, backup);
+        applied.Push((destination, backup));
     }
 
     private static Version ReadVersion(string path) =>
